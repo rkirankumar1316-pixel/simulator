@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Virtual RAM Simulator</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: url("ram1.png");
+            background-size: 200% 200%;
+            animation: gradientBG 15s ease infinite;
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            overflow-x: hidden;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            width: 200%;
+            height: 200%;
+            top: -50%;
+            left: -50%;
+            z-index: 0;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(255, 107, 107, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(106, 17, 203, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(37, 117, 252, 0.3) 0%, transparent 50%);
+            animation: backgroundRotate 20s linear infinite;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            background-image: 
+                repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255, 255, 255, 0.03) 2px, rgba(255, 255, 255, 0.03) 4px),
+                repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(255, 255, 255, 0.03) 2px, rgba(255, 255, 255, 0.03) 4px);
+            pointer-events: none;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes backgroundRotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .particle {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.3) 50%, transparent 70%);
+            border-radius: 50%;
+            animation: float 8s infinite ease-in-out;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        @keyframes float {
+            0% { 
+                transform: translateY(100vh) translateX(0) scale(0);
+                opacity: 0;
+            }
+            10% { 
+                opacity: 1;
+                transform: translateY(90vh) translateX(10px) scale(1);
+            }
+            50% {
+                transform: translateY(50vh) translateX(-30px) scale(1.2);
+            }
+            90% { 
+                opacity: 1;
+                transform: translateY(10vh) translateX(50px) scale(0.8);
+            }
+            100% { 
+                transform: translateY(-10vh) translateX(100px) scale(0);
+                opacity: 0;
+            }
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            padding: 40px;
+            max-width: 1200px;
+            width: 100%;
+            box-shadow: 0 30px 90px rgba(0, 0, 0, 0.3), inset 0 0 50px rgba(255, 255, 255, 0.1);
+            position: relative;
+            z-index: 1;
+            animation: slideUp 0.8s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            position: relative;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 3.5em;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.5), 0 0 40px rgba(255, 255, 255, 0.3);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 0 0 20px rgba(255, 255, 255, 0.5), 0 0 40px rgba(255, 255, 255, 0.3); }
+            to { text-shadow: 0 0 30px rgba(255, 255, 255, 0.8), 0 0 60px rgba(255, 255, 255, 0.5); }
+        }
+
+        .subtitle {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.2em;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05));
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 25px;
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transform: rotate(45deg);
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+
+        .stat-card:hover {
+            transform: translateY(-10px) scale(1.05);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+
+        .stat-icon {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.5));
+        }
+
+        .stat-label {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            color: #fff;
+            font-size: 2.5em;
+            font-weight: 700;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+        }
+
+        .ram-visualizer {
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .ram-bar-container {
+            position: relative;
+            height: 60px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 30px;
+            overflow: hidden;
+            margin-bottom: 30px;
+            box-shadow: inset 0 5px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .ram-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00f5ff, #00d9ff, #00bfff, #0099ff);
+            background-size: 200% 100%;
+            animation: flowGradient 3s linear infinite;
+            transition: width 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            box-shadow: 0 0 30px rgba(0, 191, 255, 0.6);
+        }
+
+        @keyframes flowGradient {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+        }
+
+        .ram-bar-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            animation: slideLight 2s infinite;
+        }
+
+        @keyframes slideLight {
+            0% { left: -100%; }
+            100% { left: 200%; }
+        }
+
+        .ram-bar-text {
+            color: #fff;
+            font-weight: 700;
+            font-size: 1.4em;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+            z-index: 1;
+        }
+
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+            gap: 15px;
+            perspective: 1000px;
+        }
+
+        .memory-block {
+            aspect-ratio: 1;
+            background: linear-gradient(145deg, rgba(50, 50, 50, 0.8), rgba(30, 30, 30, 0.9));
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85em;
+            color: rgba(255, 255, 255, 0.7);
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transform-style: preserve-3d;
+        }
+
+        .memory-block::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
+            transform: translateX(-100%);
+        }
+
+        .memory-block:hover {
+            transform: rotateY(10deg) scale(1.1);
+            border-color: rgba(255, 255, 255, 0.6);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .memory-block.allocated {
+            background: linear-gradient(145deg, #00f5ff, #00bfff);
+            border-color: #00f5ff;
+            color: #fff;
+            animation: blockPulse 2s infinite, blockGlow 1.5s infinite alternate;
+            box-shadow: 0 0 30px rgba(0, 245, 255, 0.8), inset 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        .memory-block.allocated::before {
+            animation: shineEffect 2s infinite;
+        }
+
+        @keyframes shineEffect {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(200%); }
+        }
+
+        @keyframes blockPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes blockGlow {
+            from { box-shadow: 0 0 20px rgba(0, 245, 255, 0.6), inset 0 0 20px rgba(255, 255, 255, 0.2); }
+            to { box-shadow: 0 0 40px rgba(0, 245, 255, 1), inset 0 0 30px rgba(255, 255, 255, 0.4); }
+        }
+
+        .block-number {
+            font-weight: 700;
+            font-size: 1.1em;
+        }
+
+        .block-status {
+            font-size: 0.75em;
+            margin-top: 5px;
+            font-weight: 600;
+        }
+
+        .controls-section {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+
+        .input-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .input-group {
+            position: relative;
+        }
+
+        .input-group label {
+            display: block;
+            color: rgba(255, 255, 255, 0.9);
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 0.95em;
+            letter-spacing: 1px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 15px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 15px;
+            color: #fff;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #00f5ff;
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .input-group input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 18px 30px;
+            border: none;
+            border-radius: 15px;
+            font-size: 1.1em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn:hover::before {
+            width: 400px;
+            height: 400px;
+        }
+
+        .btn:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(-2px) scale(1.02);
+        }
+
+        .btn-allocate {
+            background: linear-gradient(135deg, #00f5ff, #0099ff);
+            color: #fff;
+        }
+
+        .btn-free {
+            background: linear-gradient(135deg, #ff6b6b, #ff4757);
+            color: #fff;
+        }
+
+        .btn-clear {
+            background: linear-gradient(135deg, #ffa502, #ff6348);
+            color: #fff;
+        }
+
+        .btn-random {
+            background: linear-gradient(135deg, #a29bfe, #6c5ce7);
+            color: #fff;
+        }
+
+        .log-section {
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 25px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .log-section::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .log-section::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .log-section::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #00f5ff, #0099ff);
+            border-radius: 10px;
+        }
+
+        .log-title {
+            color: #fff;
+            font-size: 1.3em;
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .log-entry {
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-left: 4px solid;
+            animation: logSlide 0.5s ease-out;
+            font-size: 0.9em;
+        }
+
+        @keyframes logSlide {
+            from {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .log-success {
+            border-color: #00f5ff;
+            color: #00f5ff;
+        }
+
+        .log-error {
+            border-color: #ff4757;
+            color: #ff4757;
+        }
+
+        .log-info {
+            border-color: #ffa502;
+            color: #ffa502;
+        }
+
+        .timestamp {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.85em;
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5em; }
+            .container { padding: 25px; }
+            .memory-grid { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+    
+    <div class="container">
+        <div class="header">
+            <h1>💾 VIRTUAL RAM SIMULATOR</h1>
+            <p class="subtitle">Advanced Memory Management System</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-label">Total Memory</div>
+                <div class="stat-value" id="totalRam">2048 MB</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">⚡</div>
+                <div class="stat-label">Used Memory</div>
+                <div class="stat-value" id="usedRam">0 MB</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🎯</div>
+                <div class="stat-label">Free Memory</div>
+                <div class="stat-value" id="freeRam">2048 MB</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📈</div>
+                <div class="stat-label">Usage</div>
+                <div class="stat-value" id="usage">0%</div>
+            </div>
+        </div>
+
+        <div class="ram-visualizer">
+            <div class="ram-bar-container">
+                <div class="ram-bar-fill" id="ramBarFill" style="width: 0%">
+                    <span class="ram-bar-text" id="ramBarText">0%</span>
+                </div>
+            </div>
+            <div class="memory-grid" id="memoryGrid"></div>
+        </div>
+
+        <div class="controls-section">
+            <div class="input-row">
+                <div class="input-group">
+                    <label>🔢 Allocation Size (MB)</label>
+                    <input type="number" id="allocSize" min="1" max="2048" value="128" placeholder="Enter size...">
+                </div>
+                <div class="input-group">
+                    <label>🏷️ Process Name</label>
+                    <input type="text" id="processName" placeholder="Enter process name...">
+                </div>
+            </div>
+
+            <div class="button-grid">
+                <button class="btn btn-allocate" onclick="allocateMemory()">
+                    <span style="position: relative; z-index: 1;">📥 Allocate</span>
+                </button>
+                <button class="btn btn-free" onclick="freeMemory()">
+                    <span style="position: relative; z-index: 1;">📤 Free Last</span>
+                </button>
+                <button class="btn btn-random" onclick="randomAllocate()">
+                    <span style="position: relative; z-index: 1;">🎲 Random</span>
+                </button>
+                <button class="btn btn-clear" onclick="clearAll()">
+                    <span style="position: relative; z-index: 1;">🗑️ Clear All</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="log-section" id="logSection">
+            <div class="log-title">
+                <span>📝</span>
+                <span>Activity Log</span>
+            </div>
+            <div id="logContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        const TOTAL_RAM = 2048;
+        const BLOCK_COUNT = 64;
+        const BLOCK_SIZE = TOTAL_RAM / BLOCK_COUNT;
+        
+        let allocations = [];
+        let usedMemory = 0;
+        let processCounter = 1;
+
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 8 + 's';
+                particle.style.animationDuration = (Math.random() * 5 + 6) + 's';
+                
+                const size = Math.random() * 4 + 3;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                
+                const colors = [
+                    'radial-gradient(circle, rgba(255, 107, 107, 0.9) 0%, transparent 70%)',
+                    'radial-gradient(circle, rgba(106, 17, 203, 0.9) 0%, transparent 70%)',
+                    'radial-gradient(circle, rgba(0, 245, 255, 0.9) 0%, transparent 70%)',
+                    'radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, transparent 70%)',
+                    'radial-gradient(circle, rgba(35, 213, 171, 0.9) 0%, transparent 70%)'
+                ];
+                particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+                
+                container.appendChild(particle);
+            }
+        }
+
+        function initializeMemoryBlocks() {
+            const grid = document.getElementById('memoryGrid');
+            for (let i = 0; i < BLOCK_COUNT; i++) {
+                const block = document.createElement('div');
+                block.className = 'memory-block';
+                block.id = `block-${i}`;
+                block.innerHTML = `
+                    <div class="block-number">${i}</div>
+                    <div class="block-status">FREE</div>
+                `;
+                block.style.animationDelay = `${i * 0.01}s`;
+                grid.appendChild(block);
+            }
+        }
+
+        function updateStats() {
+            const freeMemory = TOTAL_RAM - usedMemory;
+            const usagePercent = ((usedMemory / TOTAL_RAM) * 100).toFixed(1);
+
+            document.getElementById('usedRam').textContent = `${usedMemory} MB`;
+            document.getElementById('freeRam').textContent = `${freeMemory} MB`;
+            document.getElementById('usage').textContent = `${usagePercent}%`;
+            
+            const barFill = document.getElementById('ramBarFill');
+            const barText = document.getElementById('ramBarText');
+            barFill.style.width = `${usagePercent}%`;
+            barText.textContent = `${usagePercent}%`;
+        }
+
+        function allocateMemory() {
+            const size = parseInt(document.getElementById('allocSize').value);
+            const processNameInput = document.getElementById('processName').value;
+            const processName = processNameInput || `Process-${processCounter}`;
+
+            if (!size || size <= 0) {
+                addLog('⚠️ Invalid allocation size!', 'error');
+                return;
+            }
+
+            if (usedMemory + size > TOTAL_RAM) {
+                addLog(`❌ Cannot allocate ${size} MB - Insufficient memory!`, 'error');
+                return;
+            }
+
+            const blocksNeeded = Math.ceil(size / BLOCK_SIZE);
+            let startBlock = -1;
+            let consecutiveFree = 0;
+
+            for (let i = 0; i < BLOCK_COUNT; i++) {
+                const block = document.getElementById(`block-${i}`);
+                if (!block.classList.contains('allocated')) {
+                    if (consecutiveFree === 0) startBlock = i;
+                    consecutiveFree++;
+                    if (consecutiveFree === blocksNeeded) break;
+                } else {
+                    consecutiveFree = 0;
+                    startBlock = -1;
+                }
+            }
+
+            if (consecutiveFree < blocksNeeded) {
+                addLog(`⚠️ Memory fragmentation detected - Need ${blocksNeeded} consecutive blocks!`, 'error');
+                return;
+            }
+
+            const allocation = {
+                process: processName,
+                size: size,
+                blocks: []
+            };
+
+            for (let i = startBlock; i < startBlock + blocksNeeded; i++) {
+                setTimeout(() => {
+                    const block = document.getElementById(`block-${i}`);
+                    block.classList.add('allocated');
+                    block.innerHTML = `
+                        <div class="block-number">${i}</div>
+                        <div class="block-status">${processName}</div>
+                    `;
+                }, (i - startBlock) * 50);
+                allocation.blocks.push(i);
+            }
+
+            allocations.push(allocation);
+            usedMemory += size;
+            processCounter++;
+            
+            updateStats();
+            addLog(`✅ Allocated ${size} MB for ${processName} | Blocks: ${startBlock}-${startBlock + blocksNeeded - 1}`, 'success');
+        }
+
+        function freeMemory() {
+            if (allocations.length === 0) {
+                addLog('⚠️ No allocations to free!', 'error');
+                return;
+            }
+
+            const allocation = allocations.pop();
+            
+            allocation.blocks.forEach((blockId, index) => {
+                setTimeout(() => {
+                    const block = document.getElementById(`block-${blockId}`);
+                    block.classList.remove('allocated');
+                    block.innerHTML = `
+                        <div class="block-number">${blockId}</div>
+                        <div class="block-status">FREE</div>
+                    `;
+                }, index * 30);
+            });
+
+            usedMemory -= allocation.size;
+            updateStats();
+            addLog(`🔓 Freed ${allocation.size} MB from ${allocation.process}`, 'info');
+        }
+
+        function clearAll() {
+            if (allocations.length === 0) {
+                addLog('⚠️ Memory already clear!', 'error');
+                return;
+            }
+
+            let delay = 0;
+            allocations.forEach(allocation => {
+                allocation.blocks.forEach(blockId => {
+                    setTimeout(() => {
+                        const block = document.getElementById(`block-${blockId}`);
+                        block.classList.remove('allocated');
+                        block.innerHTML = `
+                            <div class="block-number">${blockId}</div>
+                            <div class="block-status">FREE</div>
+                        `;
+                    }, delay);
+                    delay += 10;
+                });
+            });
+
+            allocations = [];
+            usedMemory = 0;
+            processCounter = 1;
+            updateStats();
+            addLog('🧹 All memory cleared successfully!', 'info');
+        }
+
+        function randomAllocate() {
+            const randomSize = Math.floor(Math.random() * 256) + 32;
+            document.getElementById('allocSize').value = randomSize;
+            document.getElementById('processName').value = `Task-${Math.floor(Math.random() * 1000)}`;
+            allocateMemory();
+        }
+
+        function addLog(message, type = 'info') {
+            const logContainer = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            const timestamp = new Date().toLocaleTimeString();
+            entry.innerHTML = `<span class="timestamp">[${timestamp}]</span> ${message}`;
+            logContainer.insertBefore(entry, logContainer.firstChild);
+            
+            if (logContainer.children.length > 100) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+
+        createParticles();
+        initializeMemoryBlocks();
+        updateStats();
+        addLog('🚀 Virtual RAM Simulator initialized - 2048 MB ready!', 'success');
+    </script>
+</body>
+</html>
